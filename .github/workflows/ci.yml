@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22]
+        node: [22, 24]
 
     steps:
       - name: Checkout repository
@@ -37,14 +37,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
+      - name: Build package
+        run: pnpm --filter yield-budget build
+
+      - name: Typecheck workspace
         run: pnpm typecheck
 
       - name: Run unit and React tests
         run: pnpm test
 
-      - name: Build package and playground
-        run: pnpm build
+      - name: Build playground
+        run: pnpm --filter @yield-budget/playground build
 
       - name: Verify package exports (publint) & bundle size gate
         run: pnpm verify:pkg
