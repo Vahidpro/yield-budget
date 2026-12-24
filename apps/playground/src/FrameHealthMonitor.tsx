@@ -5,11 +5,11 @@ interface FrameMetrics {
   readonly peakFrameMs: number;
 }
 
-const HISTORY_LENGTH = 80;
+const HISTORY_LENGTH = 96;
 
 /**
- * Live 60fps motion indicator + rolling frame-time sparkline.
- * Any main-thread freeze immediately stalls the orbiting dot and draws a red spike.
+ * Light-mode DevTools-style rAF frame timeline + orbiting smoothness probe.
+ * Any main-thread freeze stalls the orbiting marker and draws a crimson >50ms bar.
  */
 export function FrameHealthMonitor({ onPeakFrame }: { onPeakFrame?: (ms: number) => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -34,7 +34,7 @@ export function FrameHealthMonitor({ onPeakFrame }: { onPeakFrame?: (ms: number)
         peakWindowMs = delta;
       }
 
-      angle = (angle + delta * 0.004) % (Math.PI * 2);
+      angle = (angle + delta * 0.0045) % (Math.PI * 2);
 
       const canvas = canvasRef.current;
       if (canvas) {
@@ -44,42 +44,53 @@ export function FrameHealthMonitor({ onPeakFrame }: { onPeakFrame?: (ms: number)
           const h = canvas.height;
           ctx.clearRect(0, 0, w, h);
 
-          // Draw 16.6ms & 50ms reference lines
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
-          ctx.lineWidth = 1;
+          const graphW = w - 76;
+
+          // 16.7ms and 50ms reference guidelines
+          const y16 = h - Math.min(h - 4, (16.7 / 120) * h);
           const y50 = h - Math.min(h - 4, (50 / 120) * h);
+          ctx.strokeStyle = "#e4e4e7";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
           ctx.beginPath();
+          ctx.moveTo(0, y16);
+          ctx.lineTo(graphW, y16);
           ctx.moveTo(0, y50);
-          ctx.lineTo(w - 64, y50);
+          ctx.lineTo(graphW, y50);
           ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Subtle threshold labels
+          ctx.fillStyle = "#a1a1aa";
+          ctx.font = '10px ui-monospace, "SFMono-Regular", Menlo, monospace';
+          ctx.fillText("50ms LoAF", 4, Math.max(10, y50 - 3));
 
           // Frame-time bars
-          const graphW = w - 72;
           const barW = graphW / HISTORY_LENGTH;
           for (let i = 0; i < HISTORY_LENGTH; i++) {
             const idx = (cursor + i) % HISTORY_LENGTH;
             const ms = frameTimes[idx] ?? 16.7;
             const barH = Math.max(2, Math.min(h - 6, (ms / 120) * h));
             ctx.fillStyle =
-              ms >= 50 ? "#f43f5e" : ms >= 24 ? "#f59e0b" : "#10b981";
-            ctx.fillRect(i * barW, h - barH, Math.max(1, barW - 1), barH);
+              ms >= 50 ? "#dc2626" : ms >= 24 ? "#d97706" : "#16a34a";
+            ctx.fillRect(i * barW, h - barH, Math.max(1.5, barW - 1.5), barH);
           }
 
-          // Orbiting smoothness probe on the right
-          const cx = w - 34;
+          // Orbiting smoothness probe
+          const cx = w - 38;
           const cy = h / 2;
           const r = 20;
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#e4e4e7";
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.stroke();
 
           const dx = cx + Math.cos(angle) * r;
           const dy = cy + Math.sin(angle) * r;
-          ctx.fillStyle = delta >= 50 ? "#f43f5e" : "#38bdf8";
+          ctx.fillStyle = delta >= 50 ? "#dc2626" : "#09090b";
           ctx.beginPath();
-          ctx.arc(dx, dy, 5, 0, Math.PI * 2);
+          ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -102,23 +113,24 @@ export function FrameHealthMonitor({ onPeakFrame }: { onPeakFrame?: (ms: number)
   }, [onPeakFrame]);
 
   return (
-    <div className="monitor-card">
-      <div className="monitor-header">
-        <span className="monitor-title">Main-Thread Frame Health (live rAF)</span>
-        <div className="monitor-badges">
-          <span className={`pill ${metrics.fps < 35 ? "pill-danger" : "pill-ok"}`}>
+    <div className="timeline-panel">
+      <div className="timeline-bar">
+        <span className="timeline-title">Main-Thread Frame Timeline (rAF)</span>
+        <div className="timeline-metrics">
+          <span className={`badge ${metrics.fps < 35 ? "badge-red" : "badge-green"}`}>
             {metrics.fps} FPS
           </span>
-          <span className={`pill ${metrics.peakFrameMs >= 50 ? "pill-danger" : "pill-muted"}`}>
-            Peak frame: {metrics.peakFrameMs} ms
+          <span className={`badge ${metrics.peakFrameMs >= 50 ? "badge-red" : "badge-neutral"}`}>
+            Peak {metrics.peakFrameMs} ms
+          </span>
+          <span className="timeline-legend">
+            <span className="lg-dot lg-ok" /> &lt;24ms
+            <span className="lg-dot lg-warn" /> 24–50ms
+            <span className="lg-dot lg-bad" /> &ge;50ms
           </span>
         </div>
       </div>
-      <canvas ref={canvasRef} width={520} height={68} className="sparkline-canvas" />
-      <p className="monitor-hint">
-        Green bars &lt; 24ms · Amber 24–50ms · Red &gt;= 50ms (Long Animation Frame). Watch the
-        orbiting dot freeze when native blocking runs.
-      </p>
+      <canvas ref={canvasRef} width={720} height={82} className="timeline-canvas" />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { FrameHealthMonitor } from "./FrameHealthMonitor.js";
 
 type BenchmarkMode = "yield-budget" | "blocking";
 const DATASET_SIZES = [50_000, 150_000, 300_000] as const;
+const PRESET_QUERIES = ["adaptive", "checkout", "eu-west", "telemetry"] as const;
 
 export function App() {
   const [mode, setMode] = useState<BenchmarkMode>("yield-budget");
@@ -69,198 +70,226 @@ export function App() {
 
   const activeRows =
     mode === "yield-budget" ? sliced.result : (blockingResults ?? dataset);
-  const previewRows = activeRows.slice(0, 12);
+  const previewRows = activeRows.slice(0, 14);
+  const progressPct =
+    mode === "yield-budget" ? Math.round((sliced.progress?.ratio ?? 1) * 100) : 100;
 
   return (
-    <div className="page">
-      <header className="hero">
-        <div className="hero-top">
-          <span className="brand-tag">yield-budget · v0.1</span>
-          <a
-            href="https://vahidparsafar.com"
-            target="_blank"
-            rel="noreferrer"
-            className="author-link"
-          >
-            Built by Vahid Parsafar ↗
-          </a>
+    <div className="shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <span className="wordmark">yield-budget</span>
+          <span className="version">0.1.0</span>
+          <span className="sep">/</span>
+          <span className="live-indicator">
+            <span className={`dot ${mode === "yield-budget" ? "dot-ok" : "dot-bad"}`} />
+            {budgetSnapshot.yieldStrategy} ·{" "}
+            {budgetSnapshot.isObservingLoAF ? "LoAF observer active" : "slice-overrun fallback"}
+          </span>
         </div>
-        <h1>Adaptive INP &amp; Frame-Budget Task Slicer</h1>
-        <p className="subtitle">
-          Compare unchunked native filtering against cooperative, LoAF-adaptive time slicing over{" "}
-          <strong>{datasetSize.toLocaleString()}</strong> records. Type quickly in the search box
-          below and watch the main-thread frame monitor respond.
-        </p>
-      </header>
 
-      <section className="controls-grid">
-        <div className="card">
-          <div className="control-row">
-            <div>
-              <label className="label">Execution Engine</label>
-              <div className="segmented" role="group" aria-label="Execution Mode">
-                <button
-                  type="button"
-                  className={mode === "yield-budget" ? "seg-btn active-ok" : "seg-btn"}
-                  onClick={() => handleModeSwitch("yield-budget")}
-                >
-                  yield-budget (Adaptive)
-                </button>
-                <button
-                  type="button"
-                  className={mode === "blocking" ? "seg-btn active-danger" : "seg-btn"}
-                  onClick={() => handleModeSwitch("blocking")}
-                >
-                  Native Blocking .filter()
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="label">Dataset Size</label>
-              <div className="segmented" role="group" aria-label="Dataset Size">
-                {DATASET_SIZES.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    className={datasetSize === size ? "seg-btn active-neutral" : "seg-btn"}
-                    onClick={() => setDatasetSize(size)}
-                  >
-                    {(size / 1000).toLocaleString()}k
-                  </button>
-                ))}
-              </div>
-            </div>
+        <div className="topbar-right">
+          <div className="mode-switch" role="group" aria-label="Execution Mode">
+            <button
+              type="button"
+              className={mode === "yield-budget" ? "mode-btn active mode-ok" : "mode-btn"}
+              onClick={() => handleModeSwitch("yield-budget")}
+            >
+              yield-budget (adaptive)
+            </button>
+            <button
+              type="button"
+              className={mode === "blocking" ? "mode-btn active mode-bad" : "mode-btn"}
+              onClick={() => handleModeSwitch("blocking")}
+            >
+              native blocking .filter()
+            </button>
           </div>
 
-          <div className="search-wrap">
-            <label htmlFor="search-input" className="label">
-              Interactive Search Stress Test (try typing &ldquo;adaptive&rdquo;, &ldquo;checkout&rdquo;, or &ldquo;eu-west&rdquo; rapidly)
-            </label>
+          <nav className="topbar-links">
+            <a href="https://github.com/Vahidpro/yield-budget" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <a href="https://vahidparsafar.com" target="_blank" rel="noreferrer">
+              vahidparsafar.com
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <div className="workbench">
+        <aside className="sidebar">
+          <section className="panel-section">
+            <div className="section-head">
+              <h2>Search Stress Input</h2>
+              <span className="meta-mono">{datasetSize.toLocaleString()} rows</span>
+            </div>
+
             <input
               id="search-input"
               type="text"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
-              placeholder="Type rapidly to test keystroke-to-paint INP..."
-              className="search-input"
+              placeholder="Type rapidly to measure keystroke → paint INP..."
+              className="input"
             />
-          </div>
 
-          <div className="progress-row">
-            <div className="progress-track">
-              <div
-                className={`progress-fill ${mode === "blocking" ? "fill-danger" : "fill-ok"}`}
-                style={{
-                  width: `${
-                    mode === "yield-budget"
-                      ? Math.round((sliced.progress?.ratio ?? 1) * 100)
-                      : 100
-                  }%`,
-                }}
-              />
+            <div className="preset-row">
+              {PRESET_QUERIES.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="chip-btn"
+                  onClick={() => handleQueryChange(preset)}
+                >
+                  {preset}
+                </button>
+              ))}
+              {query && (
+                <button type="button" className="chip-btn" onClick={() => handleQueryChange("")}>
+                  clear
+                </button>
+              )}
             </div>
-            <span className="progress-meta">
-              {mode === "yield-budget"
-                ? sliced.isPending
-                  ? `Slicing ${Math.round((sliced.progress?.ratio ?? 0) * 100)}% (${sliced.progress?.yields ?? 0} yields)`
-                  : `Done · ${sliced.result.length.toLocaleString()} matches (${sliced.progress?.yields ?? 0} yields, ${Math.round(sliced.progress?.elapsedMs ?? 0)} ms)`
-                : `Blocked main thread for ${blockingDurationMs ?? 0} ms · ${activeRows.length.toLocaleString()} matches`}
+
+            <div className="progress-wrap">
+              <div className="progress-track">
+                <div
+                  className={mode === "blocking" ? "progress-fill fill-bad" : "progress-fill fill-ok"}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <div className="progress-meta">
+                {mode === "yield-budget"
+                  ? sliced.isPending
+                    ? `Slicing ${progressPct}% (${sliced.progress?.yields ?? 0} yields)`
+                    : `Done · ${sliced.result.length.toLocaleString()} matches (${sliced.progress?.yields ?? 0} yields, ${Math.round(sliced.progress?.elapsedMs ?? 0)} ms)`
+                  : `Blocked main thread for ${blockingDurationMs ?? 0} ms · ${activeRows.length.toLocaleString()} matches`}
+              </div>
+            </div>
+          </section>
+
+          <section className="panel-section">
+            <div className="section-head">
+              <h2>Dataset Size</h2>
+              <span className="meta-mono">synthetic records</span>
+            </div>
+            <div className="size-group" role="group" aria-label="Dataset Size">
+              {DATASET_SIZES.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className={datasetSize === size ? "size-btn active" : "size-btn"}
+                  onClick={() => setDatasetSize(size)}
+                >
+                  {(size / 1000).toLocaleString()}k rows
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel-section telemetry-section">
+            <div className="section-head">
+              <h2>Runtime Telemetry</h2>
+              <span className="meta-mono">live</span>
+            </div>
+
+            <dl className="kv-list">
+              <div className="kv-row">
+                <dt>Last Input → Paint</dt>
+                <dd
+                  className={
+                    (lastInputPaintMs ?? 0) >= 100
+                      ? "val-bad"
+                      : (lastInputPaintMs ?? 0) >= 40
+                        ? "val-warn"
+                        : "val-ok"
+                  }
+                >
+                  {lastInputPaintMs !== null ? `${lastInputPaintMs} ms` : "—"}
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>Worst Input → Paint</dt>
+                <dd className={worstInputPaintMs >= 100 ? "val-bad" : ""}>
+                  {worstInputPaintMs ? `${worstInputPaintMs} ms` : "—"}
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>Adaptive Slice Budget</dt>
+                <dd>{budgetSnapshot.currentBudgetMs} ms</dd>
+              </div>
+              <div className="kv-row">
+                <dt>Budget Bounds</dt>
+                <dd className="val-muted">
+                  min {budgetSnapshot.minBudgetMs} ms · target {budgetSnapshot.targetBudgetMs} ms
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>Yield Primitive</dt>
+                <dd>{budgetSnapshot.yieldStrategy}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>Superseded Passes</dt>
+                <dd>{sliced.supersededCount}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>LoAF Events Seen</dt>
+                <dd className={budgetSnapshot.loafCount > 0 ? "val-warn" : ""}>
+                  {budgetSnapshot.loafCount}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+
+        <main className="inspector">
+          <FrameHealthMonitor />
+
+          <div className="table-bar">
+            <span className="table-title">Matching Records</span>
+            <span className="meta-mono">
+              Showing {previewRows.length} of {activeRows.length.toLocaleString()}
             </span>
           </div>
-        </div>
 
-        <FrameHealthMonitor />
-      </section>
-
-      <section className="stats-grid">
-        <div className="stat-card">
-          <span className="stat-label">Last Input → Paint</span>
-          <span
-            className={`stat-value ${
-              (lastInputPaintMs ?? 0) >= 100
-                ? "text-danger"
-                : (lastInputPaintMs ?? 0) >= 40
-                  ? "text-warn"
-                  : "text-ok"
-            }`}
-          >
-            {lastInputPaintMs !== null ? `${lastInputPaintMs} ms` : "—"}
-          </span>
-          <span className="stat-sub">Worst: {worstInputPaintMs ? `${worstInputPaintMs} ms` : "—"}</span>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Adaptive Slice Budget</span>
-          <span className="stat-value text-accent">{budgetSnapshot.currentBudgetMs} ms</span>
-          <span className="stat-sub">
-            Target {budgetSnapshot.targetBudgetMs} ms · Min {budgetSnapshot.minBudgetMs} ms
-          </span>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Yield Strategy</span>
-          <span className="stat-value stat-mono">{budgetSnapshot.yieldStrategy}</span>
-          <span className="stat-sub">
-            LoAF Observer: {budgetSnapshot.isObservingLoAF ? "Active" : "Slice-overrun fallback"}
-          </span>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Superseded Passes / LoAFs</span>
-          <span className="stat-value">
-            {sliced.supersededCount} <span className="stat-divider">/</span>{" "}
-            {budgetSnapshot.loafCount}
-          </span>
-          <span className="stat-sub">
-            Stale runs aborted automatically on fast typing
-          </span>
-        </div>
-      </section>
-
-      <section className="card table-card">
-        <div className="table-header">
-          <h2>Matching Records Preview</h2>
-          <span className="pill pill-muted">
-            Showing {previewRows.length} of {activeRows.length.toLocaleString()}
-          </span>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>SKU</th>
-                <th>Service</th>
-                <th>Category</th>
-                <th>Region</th>
-                <th>Latency</th>
-                <th>Revenue</th>
-              </tr>
-            </thead>
-            <tbody>
-              {previewRows.map((row) => (
-                <tr key={row.id}>
-                  <td className="mono">{row.sku}</td>
-                  <td>{row.title}</td>
-                  <td>
-                    <span className="chip">{row.category}</span>
-                  </td>
-                  <td className="mono">{row.region}</td>
-                  <td className="mono">{row.latencyMs} ms</td>
-                  <td className="mono">${row.revenue.toLocaleString()}</td>
-                </tr>
-              ))}
-              {previewRows.length === 0 && (
+          <div className="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={6} className="empty-cell">
-                    No matching records for &ldquo;{query}&rdquo;.
-                  </td>
+                  <th>SKU</th>
+                  <th>Service</th>
+                  <th>Category</th>
+                  <th>Region</th>
+                  <th style={{ textAlign: "right" }}>Latency</th>
+                  <th style={{ textAlign: "right" }}>Revenue</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {previewRows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="mono">{row.sku}</td>
+                    <td>{row.title}</td>
+                    <td>
+                      <span className="cat-tag">{row.category}</span>
+                    </td>
+                    <td className="mono muted">{row.region}</td>
+                    <td className="mono num">{row.latencyMs} ms</td>
+                    <td className="mono num">${row.revenue.toLocaleString()}</td>
+                  </tr>
+                ))}
+                {previewRows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="empty-cell">
+                      No matching records for &ldquo;{query}&rdquo;.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
