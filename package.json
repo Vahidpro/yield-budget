@@ -1,0 +1,23 @@
+{
+  "name": "yield-budget-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Monorepo for yield-budget: Adaptive INP & Frame-Budget Task Slicer",
+  "scripts": {
+    "build": "pnpm --filter yield-budget build && pnpm --filter @yield-budget/playground build",
+    "test": "pnpm --filter yield-budget test",
+    "typecheck": "pnpm -r typecheck",
+    "verify:pkg": "pnpm --filter yield-budget verify",
+    "dev:playground": "pnpm --filter @yield-budget/playground dev",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm --filter yield-budget build && pnpm --filter yield-budget publint && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.29.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
