@@ -2,10 +2,12 @@
 
 > Zero-dependency **Adaptive INP & Frame-Budget Task Slicer** for JavaScript, TypeScript, and React—powered by `scheduler.yield()`, `isInputPending()`, and **Long Animation Frames (LoAF)**.
 
+[![npm version](https://img.shields.io/npm/v/yield-budget.svg)](https://www.npmjs.com/package/yield-budget)
+[![CI](https://github.com/Vahidpro/yield-budget/actions/workflows/ci.yml/badge.svg)](https://github.com/Vahidpro/yield-budget/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)
-[![Core Gzip Size](https://img.shields.io/badge/core%20size-%3C3.5KB%20gzip-informational.svg)](#)
-[![Live Benchmark](https://img.shields.io/badge/live%20demo-60fps%20INP%20Playground-38bdf8.svg)](https://vahidpro.github.io/yield-budget/)
+[![Core Gzip Size](https://img.shields.io/badge/core%20size-3.49KB%20gzip-informational.svg)](#)
+[![Live Benchmark](https://img.shields.io/badge/live%20demo-INP%20Workbench-09090b.svg)](https://vahidpro.github.io/yield-budget/)
 
 ---
 
